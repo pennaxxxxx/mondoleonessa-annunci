@@ -1,0 +1,48 @@
+name: Annuncia nuovi articoli
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      comando:
+        description: Cosa fare
+        type: choice
+        default: controlla
+        options:
+          - controlla
+          - chat-id
+          - prova
+
+permissions:
+  contents: write
+
+concurrency:
+  group: annunci
+  cancel-in-progress: false
+
+jobs:
+  annuncia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Esegui
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CANALE: ${{ secrets.TELEGRAM_CANALE }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          COMANDO: ${{ inputs.comando || 'controlla' }}
+        run: python3 pubblica.py "$COMANDO"
+
+      - name: Salva lo stato
+        if: always()
+        run: |
+          [ -f stato.json ] || exit 0
+          git add stato.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Aggiorna articoli annunciati"
+          git push
